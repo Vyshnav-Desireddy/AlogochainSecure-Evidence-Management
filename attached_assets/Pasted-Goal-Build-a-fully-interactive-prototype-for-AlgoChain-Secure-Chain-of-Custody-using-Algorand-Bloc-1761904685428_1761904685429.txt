@@ -1,0 +1,129 @@
+Goal: Build a fully interactive prototype for AlgoChain: Secure Chain of Custody using Algorand Blockchain.
+This must be a working project (React frontend + mock Python backend) showing to-and-fro workflows: add evidence → record on blockchain (simulated) → transfer custody → verify → live audit log updates.
+
+Deliverables (must provide)
+
+React app (create-react-app or Vite) with Tailwind CSS (or plain CSS if simpler).
+
+Mock backend in Python (FastAPI or Flask) with endpoints and simple in-memory DB or SQLite.
+
+Simulated Algorand module (Python) that:
+
+Accepts metadata and returns a transaction id and block timestamp.
+
+Stores only evidence hash + metadata (simulate immutability).
+
+IPFS simulation: store files in backend folder and return a CID-like string (or use real IPFS if available).
+
+WebSocket (or Server-Sent Events) for real-time audit log updates.
+
+README with run steps and sample test users/roles.
+
+All source files & a runnable dev script (npm / uvicorn) or Dockerfile.
+
+Functional Requirements (must work in demo)
+
+Roles: Officer, Lab, Court (simple login dropdown — no auth server needed).
+Main user flows (interactive):
+
+Add Evidence
+
+UI: form to upload file (or choose sample file), enter metadata (case id, description, collector, date).
+
+Frontend hashes file (SHA-256) before upload, shows the hash to user.
+
+Frontend sends file to backend; backend stores file (or IPFS sim) and returns CID.
+
+Backend calls simulated Algorand module to create a transaction with the evidence hash + CID + metadata.
+
+Frontend shows transaction id, timestamp, and pushes the new audit entry to real-time log.
+
+Transfer Custody
+
+UI: choose an evidence item and a target role/person, add a short note.
+
+Frontend sends POST /transfer to backend; backend appends a custody transfer record and simulates a blockchain transaction (new tx id).
+
+All connected clients receive the update via WebSocket and see the audit trail updated live.
+
+Verify Evidence
+
+UI: select evidence → click Verify.
+
+Frontend re-computes SHA-256 from stored file (or downloads from backend), compares to blockchain hash via GET /evidence/:id.
+
+Show green ✅ if match, red ❌ if mismatch. Show verification proof: tx id, block timestamp, stored CID.
+
+Audit Log / Timeline
+
+Live feed of events (added, transferred, verified). Each event shows role, timestamp, tx id, short note.
+
+Support filtering by case id / evidence id / role.
+
+Search & Details
+
+Search bar to find evidence by case id / tx id / hash.
+
+Evidence detail page shows all custody history, file preview (if image/pdf), and verification button.
+
+Simulated Immutability Check
+
+Option to simulate tamper: Backend endpoint to mutate local file (for demo) — then run Verify to show mismatch and show that blockchain record remains unchanged.
+
+API Spec (must be included)
+
+POST /api/addevidence → accepts metadata + file, returns { evidenceId, cid, hash, txId, timestamp }.
+
+POST /api/transfer → { evidenceId, toRole, note } returns { txId, timestamp }.
+
+GET /api/evidence/:id → returns { evidence metadata, cid, hash, custodyHistory[] }.
+
+POST /api/verify/:id → recomputes hash, compares with chain, returns { verified: true/false, proof: {txId, timestamp} }.
+
+GET /api/audit?filter... → returns event list.
+
+WebSocket endpoint /ws/audit for real-time events.
+
+UI/UX Requirements (short & clear)
+
+Layout: Left sidebar (Search + Filters), main area (List / Detail), right column (Live Audit Log).
+
+Use role dropdown top-right for switching user role (Officer, Lab, Court). Show role-based actions.
+
+Use small modals for Add Evidence and Transfer Custody.
+
+Show clear toast messages for success/failure.
+
+Colors: blue/gray/white; clear icons for upload, transfer, verify, and audit.
+
+Tech Notes (do not skip)
+
+Frontend must compute SHA-256 client-side (use Web Crypto API). Display hash before upload.
+
+Backend must simulate Algorand transaction: generate unique tx id (ALGO-TX-<timestamp>-<rand>), record timestamp, and store {txId, hash, metadata} in an append-only list. Mark this store as read-only in UI.
+
+WebSocket server must broadcast events (addevidence, transfer, verify) to connected clients.
+
+Include sample seed data: 3 evidence items and 6 custody events to demo flow.
+
+Provide Dockerfile or simple run commands: npm run dev and uvicorn app:app --reload (or equivalent).
+
+Testing & Demo Steps (must include in README)
+
+Start backend and frontend.
+
+Switch to role Officer → Add Evidence (upload sample). Observe hash, tx id, and live log.
+
+Switch to Lab → Transfer custody for that evidence. Watch live log update in Officer tab too.
+
+Verify evidence — show match.
+
+Run “Simulate Tamper” endpoint for that evidence and run Verify again → show mismatch and audit evidence.
+
+Non-functional requirements
+
+Keep code clean, well-commented, and modular.
+
+Keep demo lightweight (no paid services). Use local storage/files for data.
+
+Provide instructions to extend to real Algorand SDK and IPFS later.
