@@ -1,19 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TopNavBar from "@/components/TopNavBar";
 import Sidebar from "@/components/Sidebar";
 import EvidenceList from "@/components/EvidenceList";
 import EvidenceDetail from "@/components/EvidenceDetail";
+import LabDetailsModal from "@/components/LabDetailsModal";
 import AuditLogPanel from "@/components/AuditLogPanel";
 import AddEvidenceModal from "@/components/AddEvidenceModal";
 import TransferCustodyModal from "@/components/TransferCustodyModal";
 import VerificationDisplay from "@/components/VerificationDisplay";
 import type { Role, Evidence, AuditEvent, CustodyTransfer } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Home() {
   const [currentRole, setCurrentRole] = useState<Role>("Officer");
   const [selectedEvidence, setSelectedEvidence] = useState<Evidence | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showLabDetailsModal, setShowLabDetailsModal] = useState(false);
   const [verificationResult, setVerificationResult] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState<{ roles: Role[]; statuses: string[] }>({
@@ -70,21 +73,6 @@ export default function Home() {
       currentCustodian: "Judge Roberts",
       currentRole: "Court",
       status: "Transferred",
-    },
-  ]);
-
-  // todo: remove mock functionality
-  const [custodyHistory] = useState<CustodyTransfer[]>([
-    {
-      id: "ct-001",
-      evidenceId: "ev-001",
-      fromRole: "Officer",
-      fromPerson: "John Smith",
-      toRole: "Lab",
-      toPerson: "Jane Wilson",
-      note: "Evidence transferred to Lab for forensic analysis",
-      txId: "ALGO-TX-1730458123456-def456",
-      timestamp: "2025-10-30T15:45:00Z",
     },
   ]);
 
@@ -158,151 +146,142 @@ export default function Home() {
     },
   ]);
 
-  const handleAddEvidence = (data: any) => {
+  useEffect(() => {
+    (async () => {
+      try {
+        const evRes = await fetch("/api/evidence", { credentials: "include" });
+        if (evRes.ok) {
+          const items = await evRes.json();
+          if (Array.isArray(items) && items.length > 0) {
+            setEvidenceList(items);
+          }
+        }
+        const auRes = await fetch("/api/audits", { credentials: "include" });
+        if (auRes.ok) {
+          const logs = await auRes.json();
+          if (Array.isArray(logs)) setAuditEvents(logs);
+        }
+      } catch {}
+    })();
+  }, []);
+
+  // todo: remove mock functionality
+  const [custodyHistory] = useState<CustodyTransfer[]>([
+    {
+      id: "ct-001",
+      evidenceId: "ev-001",
+      fromRole: "Officer",
+      fromPerson: "John Smith",
+      toRole: "Lab",
+      toPerson: "Jane Wilson",
+      note: "Evidence transferred to Lab for forensic analysis",
+      txId: "ALGO-TX-1730458123456-def456",
+      timestamp: "2025-10-30T15:45:00Z",
+    },
+  ]);
+
+
+  const handleAddEvidence = async (data: any) => {
     console.log("Adding evidence:", data);
-    // todo: remove mock functionality - Simulate blockchain transaction
-    const newEvidence: Evidence = {
-      id: `ev-${Date.now()}`,
-      caseId: data.caseId,
-      description: data.description,
-      collector: data.collector,
-      collectedDate: data.collectedDate,
-      fileHash: "simulated-hash-" + Math.random().toString(36),
-      cid: "Qm" + Math.random().toString(36).substring(2, 15),
-      fileName: data.file?.name || "unknown",
-      fileType: data.file?.type || "application/octet-stream",
-      txId: `ALGO-TX-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
-      blockTimestamp: new Date().toISOString(),
-      currentCustodian: data.collector,
-      currentRole: currentRole,
-      status: "Pending",
-    };
-
-    setEvidenceList([newEvidence, ...evidenceList]);
-
-    const newEvent: AuditEvent = {
-      id: `ae-${Date.now()}`,
-      evidenceId: newEvidence.id,
-      caseId: data.caseId,
-      type: "added",
-      role: currentRole,
-      person: data.collector,
-      note: `Evidence added: ${data.description}`,
-      txId: newEvidence.txId,
-      timestamp: new Date().toISOString(),
-    };
-
-    setAuditEvents([newEvent, ...auditEvents]);
+    try {
+      const res = await apiRequest("POST", "/api/evidence", {
+        caseId: data.caseId,
+        description: data.description,
+        collector: data.collector,
+        collectedDate: data.collectedDate,
+        fileHash: data.fileHash,
+        cid: "",
+        fileName: data.fileName,
+        fileType: data.fileType,
+      });
+      const created: Evidence = await res.json();
+      setEvidenceList([created, ...evidenceList]);
+      // refresh audits list
+      const auRes = await fetch("/api/audits", { credentials: "include" });
+      if (auRes.ok) setAuditEvents(await auRes.json());
+    } catch (e) {
+      console.error(e);
+    }
   };
 
-  const handleTransferCustody = (data: { toRole: Role; toPerson: string; note: string }) => {
+  const handleTransferCustody = async (data: { toRole: Role; toPerson: string; note: string }) => {
     if (!selectedEvidence) return;
 
     console.log("Transferring custody:", data);
 
-    // todo: remove mock functionality - Update evidence
-    const updatedEvidence = evidenceList.map((ev) =>
-      ev.id === selectedEvidence.id
-        ? {
-            ...ev,
-            currentCustodian: data.toPerson,
-            currentRole: data.toRole,
-            status: "Transferred" as const,
-          }
-        : ev
-    );
-    setEvidenceList(updatedEvidence);
-
-    const newEvent: AuditEvent = {
-      id: `ae-${Date.now()}`,
-      evidenceId: selectedEvidence.id,
-      caseId: selectedEvidence.caseId,
-      type: "transferred",
-      role: currentRole,
-      person: selectedEvidence.currentCustodian,
-      note: data.note,
-      txId: `ALGO-TX-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
-      timestamp: new Date().toISOString(),
-    };
-
-    setAuditEvents([newEvent, ...auditEvents]);
-
-    if (selectedEvidence) {
-      const updated = updatedEvidence.find((ev) => ev.id === selectedEvidence.id);
-      if (updated) setSelectedEvidence(updated);
-    }
-  };
-
-  const handleVerify = () => {
-    if (!selectedEvidence) return;
-
-    console.log("Verifying evidence:", selectedEvidence.id);
-
-    // todo: remove mock functionality - Simulate verification
-    const isVerified = selectedEvidence.status !== "Tampered";
-
-    setVerificationResult({
-      verified: isVerified,
-      proof: {
-        txId: selectedEvidence.txId,
-        timestamp: selectedEvidence.blockTimestamp,
-        storedHash: selectedEvidence.fileHash,
-        computedHash: isVerified 
-          ? selectedEvidence.fileHash 
-          : "TAMPERED-" + Math.random().toString(36),
-        cid: selectedEvidence.cid,
-      },
-    });
-
-    if (isVerified) {
-      const updatedEvidence = evidenceList.map((ev) =>
-        ev.id === selectedEvidence.id ? { ...ev, status: "Verified" as const } : ev
-      );
-      setEvidenceList(updatedEvidence);
-
-      const newEvent: AuditEvent = {
-        id: `ae-${Date.now()}`,
+    try {
+      const res = await apiRequest("POST", "/api/transfers", {
         evidenceId: selectedEvidence.id,
-        caseId: selectedEvidence.caseId,
-        type: "verified",
-        role: currentRole,
-        person: selectedEvidence.currentCustodian,
-        note: "Evidence integrity verified successfully",
-        txId: selectedEvidence.txId,
-        timestamp: new Date().toISOString(),
-      };
-
-      setAuditEvents([newEvent, ...auditEvents]);
+        toRole: data.toRole,
+        toPerson: data.toPerson,
+        note: data.note,
+      });
+      const payload = await res.json();
+      const updated: Evidence = payload.evidence;
+      setEvidenceList(evidenceList.map(ev => ev.id === updated.id ? updated : ev));
+      setSelectedEvidence(updated);
+      const auRes = await fetch("/api/audits?evidenceId=" + encodeURIComponent(updated.id), { credentials: "include" });
+      if (auRes.ok) setAuditEvents(await auRes.json());
+    } catch (e) {
+      console.error(e);
     }
   };
 
-  const handleTamper = () => {
+  async function computeSHA256(input: string): Promise<string> {
+    const enc = new TextEncoder();
+    const bytes = enc.encode(input);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+    return hex;
+  }
+
+  const handleVerify = async () => {
     if (!selectedEvidence) return;
 
-    console.log("Simulating tamper on evidence:", selectedEvidence.id);
+    try {
+      const res = await apiRequest("POST", `/api/evidence/${selectedEvidence.id}/verify`);
+      const payload = await res.json();
+      const updated: Evidence = payload.evidence;
+      const verified: boolean = payload.verified;
+      setEvidenceList(evidenceList.map(ev => ev.id === updated.id ? updated : ev));
+      setSelectedEvidence(updated);
 
-    // todo: remove mock functionality
-    const updatedEvidence = evidenceList.map((ev) =>
-      ev.id === selectedEvidence.id ? { ...ev, status: "Tampered" as const } : ev
-    );
-    setEvidenceList(updatedEvidence);
+      // refresh audits for this evidence
+      const auRes = await fetch("/api/audits?evidenceId=" + encodeURIComponent(updated.id), { credentials: "include" });
+      if (auRes.ok) setAuditEvents(await auRes.json());
 
-    const newEvent: AuditEvent = {
-      id: `ae-${Date.now()}`,
-      evidenceId: selectedEvidence.id,
-      caseId: selectedEvidence.caseId,
-      type: "tampered",
-      role: "Officer",
-      person: "System",
-      note: "File modified for tamper detection demo",
-      txId: `ALGO-TX-${Date.now()}-tamper`,
-      timestamp: new Date().toISOString(),
-    };
+      setVerificationResult({
+        verified,
+        proof: {
+          txId: updated.txId,
+          timestamp: updated.blockTimestamp,
+          storedHash: updated.labHash || updated.fileHash,
+          computedHash: payload.detailsHash || updated.fileHash,
+          cid: updated.cid,
+        },
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
-    setAuditEvents([newEvent, ...auditEvents]);
-
-    const updated = updatedEvidence.find((ev) => ev.id === selectedEvidence.id);
-    if (updated) setSelectedEvidence(updated);
+  const handleSaveLabDetails = async (details: any) => {
+    if (!selectedEvidence) return;
+    // Compute integrity hash of lab details
+    const labHash = await computeSHA256(JSON.stringify(details));
+    try {
+      const res = await apiRequest("POST", `/api/evidence/${selectedEvidence.id}/lab-details`, {
+        details,
+        labHash,
+      });
+      const updated: Evidence = await res.json();
+      setEvidenceList(evidenceList.map(ev => ev.id === updated.id ? updated : ev));
+      setSelectedEvidence(updated);
+      const auRes = await fetch("/api/audits?evidenceId=" + encodeURIComponent(updated.id), { credentials: "include" });
+      if (auRes.ok) setAuditEvents(await auRes.json());
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const filteredEvidence = evidenceList.filter((ev) => {
@@ -349,7 +328,9 @@ export default function Home() {
               )}
               onVerify={handleVerify}
               onTransfer={() => setShowTransferModal(true)}
-              onTamper={handleTamper}
+              onBack={() => setSelectedEvidence(null)}
+              currentRole={currentRole}
+              onEditLabDetails={() => setShowLabDetailsModal(true)}
             />
           ) : (
             <EvidenceList
@@ -380,6 +361,12 @@ export default function Home() {
         open={!!verificationResult}
         onClose={() => setVerificationResult(null)}
         result={verificationResult}
+      />
+
+      <LabDetailsModal
+        open={showLabDetailsModal && !!selectedEvidence && currentRole === "Lab"}
+        onClose={() => setShowLabDetailsModal(false)}
+        onSubmit={handleSaveLabDetails}
       />
     </div>
   );

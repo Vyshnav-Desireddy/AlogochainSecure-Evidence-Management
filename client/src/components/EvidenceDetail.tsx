@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { FileText, Download, ArrowRight, Shield, Clock, AlertTriangle } from "lucide-react";
+import { FileText, Download, ArrowRight, ArrowLeft, Shield, Clock } from "lucide-react";
 import StatusBadge from "./StatusBadge";
 import type { Evidence, CustodyTransfer } from "@shared/schema";
 
@@ -11,7 +11,9 @@ interface EvidenceDetailProps {
   custodyHistory: CustodyTransfer[];
   onVerify: () => void;
   onTransfer: () => void;
-  onTamper?: () => void;
+  onBack?: () => void;
+  currentRole?: "Officer" | "Lab" | "Court";
+  onEditLabDetails?: () => void;
 }
 
 export default function EvidenceDetail({
@@ -19,7 +21,9 @@ export default function EvidenceDetail({
   custodyHistory,
   onVerify,
   onTransfer,
-  onTamper,
+  onBack,
+  currentRole,
+  onEditLabDetails,
 }: EvidenceDetailProps) {
   return (
     <div className="h-full overflow-y-auto">
@@ -33,7 +37,18 @@ export default function EvidenceDetail({
         </div>
 
         <div className="flex gap-3">
-          <Button onClick={onVerify} data-testid="button-verify">
+          {onBack && (
+            <Button variant="outline" onClick={onBack} data-testid="button-back">
+              <ArrowLeft className="w-4 h-4" />
+              Back to List
+            </Button>
+          )}
+          <Button 
+            onClick={onVerify} 
+            data-testid="button-verify"
+            disabled={!evidence.labDetails || !evidence.labHash}
+            title={!evidence.labDetails || !evidence.labHash ? "Enter and save Lab Details before verification" : undefined}
+          >
             <Shield className="w-4 h-4" />
             Verify Evidence
           </Button>
@@ -41,10 +56,10 @@ export default function EvidenceDetail({
             <ArrowRight className="w-4 h-4" />
             Transfer Custody
           </Button>
-          {onTamper && (
-            <Button variant="destructive" onClick={onTamper} data-testid="button-tamper">
-              <AlertTriangle className="w-4 h-4" />
-              Simulate Tamper
+          {currentRole === "Lab" && onEditLabDetails && (
+            <Button variant="secondary" onClick={onEditLabDetails} data-testid="button-lab-details">
+              <FileText className="w-4 h-4" />
+              Enter Lab Details
             </Button>
           )}
         </div>
@@ -80,6 +95,30 @@ export default function EvidenceDetail({
             </div>
           </div>
         </Card>
+
+        {evidence.labDetails && (
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold mb-4">Lab Details</h2>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Classification</p>
+                <p className="text-sm font-medium">{evidence.labDetails.classification}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Examiner</p>
+                <p className="text-sm font-medium">{evidence.labDetails.examiner}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Examination Date</p>
+                <p className="text-sm">{new Date(evidence.labDetails.examinationDate).toLocaleDateString()}</p>
+              </div>
+              <div className="col-span-2">
+                <p className="text-sm text-muted-foreground">Notes</p>
+                <p className="text-sm">{evidence.labDetails.notes}</p>
+              </div>
+            </div>
+          </Card>
+        )}
 
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Blockchain Record</h2>

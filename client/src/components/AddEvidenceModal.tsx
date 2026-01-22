@@ -15,6 +15,9 @@ interface AddEvidenceModalProps {
     collector: string;
     collectedDate: string;
     file: File | null;
+    fileHash?: string;
+    fileName?: string;
+    fileType?: string;
   }) => void;
 }
 
@@ -45,7 +48,13 @@ export default function AddEvidenceModal({ open, onClose, onSubmit }: AddEvidenc
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({ ...formData, file });
+    onSubmit({ 
+      ...formData, 
+      file, 
+      fileHash, 
+      fileName: file?.name, 
+      fileType: file?.type 
+    });
     handleClose();
   };
 

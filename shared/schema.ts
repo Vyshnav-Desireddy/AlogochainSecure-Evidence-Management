@@ -19,6 +19,15 @@ export type User = typeof users.$inferSelect;
 
 export type Role = "Officer" | "Lab" | "Court";
 
+export type LabClassification = "Murder" | "Suicide" | "Accident" | "Natural" | "Undetermined";
+
+export type LabDetails = {
+  classification: LabClassification;
+  examiner: string;
+  examinationDate: string;
+  notes: string;
+};
+
 export type Evidence = {
   id: string;
   caseId: string;
@@ -34,6 +43,8 @@ export type Evidence = {
   currentCustodian: string;
   currentRole: Role;
   status: "Verified" | "Pending" | "Transferred" | "Tampered";
+  labDetails?: LabDetails;
+  labHash?: string;
 };
 
 export type CustodyTransfer = {
